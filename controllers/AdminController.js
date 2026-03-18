@@ -2274,6 +2274,55 @@ const saveDeviceToken = async (req, res) => {
 };
 
 
+const handleGetAllNotification = async (req, res) => {
+  let connection;
+
+  try {
+    const CompanyName = req.params.companyName;
+
+      const pool = getPool();
+    connection = await pool.getConnection();
+   
+    const toDDMMYYYY = (val) => {
+      if (!val) return "";
+      const d = val instanceof Date ? val : new Date(val);
+      if (Number.isNaN(d.getTime())) return "";
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const year = String(d.getFullYear());
+      return `${day}-${month}-${year}`;
+    };
+
+     const [rows] = await connection.execute(
+      `SELECT id, message, company_name, created_at
+       FROM notifications
+       WHERE company_name = ?
+       ORDER BY created_at DESC`,
+      [CompanyName],
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Notification Fetched Successfully",
+      data: (rows || []).map((r) => ({
+        _id: r.id,
+        Message: r.message,
+        CompanyName: r.company_name,
+        DateOfCreation: toDDMMYYYY(r.created_at),
+        __v: 0,
+      })),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }finally {
+    if (connection) connection.release();
+  }
+};
+
+
 module.exports = {
   handleAdminCreation,
   handleAdminLogin,
@@ -2286,5 +2335,6 @@ module.exports = {
   handleGetMrNames,
   handleGetPlayerDetails,
   GetAllRestrictedCompanyDetails,
-  saveDeviceToken
+  saveDeviceToken,
+  handleGetAllNotification
 };

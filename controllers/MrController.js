@@ -53,6 +53,39 @@ const sixRunsArray = [
 const getRandomString = (array) =>
   array[Math.floor(Math.random() * array.length)];
 
+function toDDMMYYYYFromDateLike(val) {
+  if (!val) return "";
+  if (typeof val === "string" && /^\d{2}-\d{2}-\d{4}$/.test(val)) return val;
+  const d = val instanceof Date ? val : new Date(val);
+  if (Number.isNaN(d.getTime())) return "";
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = String(d.getFullYear());
+  return `${day}-${month}-${year}`;
+}
+
+function mapUploadRowForResponse(r) {
+  return {
+    _id: r.id,
+    DrName: r.doctor_name || "",
+    Specility: r.speciality || "-",
+    MOBNO: r.mobile_number || "",
+    ScCode: r.sc_code || "",
+    BrandName: r.brand_name || "",
+    Points: r.points != null ? String(r.points) : "0",
+    NoRxns: r.no_rxns != null ? String(r.no_rxns) : "",
+    RxnDuration: r.rxn_duration != null ? String(r.rxn_duration) : "",
+    PrescriptionImage: r.prescription_image || "",
+    DateOfUpload: toDDMMYYYYFromDateLike(r.date_of_upload),
+    TimeOfUpload: r.time_of_upload || "",
+    isTournament: r.is_tournament === 1,
+    Status: r.status,
+    Reason: r.reason ?? null,
+    Attempt: r.attempt != null ? r.attempt : 0,
+    DateOfCreation: toDDMMYYYYFromDateLike(r.created_at),
+  };
+}
+
 /**
  * Resolve a user (MR/FLM/SLM/TLM) by id from SQL, returning its row and a role label.
  */
@@ -1939,6 +1972,254 @@ const handleRejection = async (req, res) => {
 };
 
 /**
+ * Update prescription image for a rejected upload (MR only).
+ * PUT /updatePrescriptionImage/:mrId/:uploadId
+ * Same validation + response structure as Mongo.
+ */
+const handleUpdatePrescriptionImage = async (req, res) => {
+  let connection;
+  try {
+    const { mrId, uploadId } = req.params;
+
+    const pool = getPool();
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    const [mrRows] = await connection.execute(
+      `SELECT id FROM mrs WHERE id = ? LIMIT 1`,
+      [mrId]
+    );
+    if (!mrRows.length) {
+      await connection.rollback();
+      return res.status(404).json({
+        success: false,
+        message: "MR not found",
+      });
+    }
+
+    const [uploadRows] = await connection.execute(
+      `SELECT *
+       FROM mr_uploads
+       WHERE id = ? AND mr_id = ?
+       LIMIT 1
+       FOR UPDATE`,
+      [uploadId, mrId]
+    );
+    if (!uploadRows.length) {
+      await connection.rollback();
+      return res.status(404).json({
+        success: false,
+        message: "Upload not found",
+      });
+    }
+
+    const upload = uploadRows[0];
+
+    if (upload.status !== "Rejected") {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: "Can only edit rejected prescriptions",
+      });
+    }
+
+    if (!req.file) {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: "No image file uploaded",
+      });
+    }
+
+    const newFileName = req.file.filename;
+
+   
+
+    // ✅ UPDATE DB
+    const [updateResult] = await connection.execute(
+      `UPDATE mr_uploads
+       SET prescription_image = ?
+       WHERE id = ? AND mr_id = ? AND status = 'Rejected'`,
+      [newFileName, uploadId, mrId]
+    );
+
+    if (!updateResult || updateResult.affectedRows === 0) {
+      await connection.rollback();
+      return res.status(500).json({
+        success: false,
+        message: "Internal Server Error",
+      });
+    }
+
+    await connection.commit();
+
+     // ✅ DELETE OLD IMAGE FILE (Mongo parity: delete first, then DB update)
+    const uploadsDir = path.join(__dirname, "..", "uploads");
+    const oldFileName = upload.prescription_image;
+    if (oldFileName) {
+      const oldImagePath = path.join(uploadsDir, oldFileName);
+      if (fs.existsSync(oldImagePath)) {
+        try {
+          fs.unlinkSync(oldImagePath);
+        } catch (_) {
+          // ignore file delete errors
+        }
+      }
+    }
+
+    // Mirror Mongo behavior: respond with same object reference (no re-select)
+    const updatedUpload = { ...upload, prescription_image: newFileName };
+
+    return res.status(200).json({
+      success: true,
+      message: "Prescription image updated successfully",
+      data: {
+        newFileName,
+        upload: mapUploadRowForResponse(updatedUpload),
+      },
+    });
+  } catch (error) {
+    console.error("❌ Update image error (SQL):", error);
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (_) {
+        // ignore rollback errors
+      }
+    }
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+      error: error.message,
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
+/**
+ * Resubmit a rejected prescription (MR only).
+ * PUT /resubmitPrescription/:mrId/:uploadId
+ * Same validation + response structure as Mongo.
+ */
+const handleResubmit = async (req, res) => {
+  let connection;
+  try {
+    const { mrId, uploadId } = req.params;
+
+    const pool = getPool();
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+
+    const [mrRows] = await connection.execute(
+      `SELECT id FROM mrs WHERE id = ? LIMIT 1`,
+      [mrId]
+    );
+    if (!mrRows.length) {
+      await connection.rollback();
+      return res.status(404).json({
+        success: false,
+        message: "MR not found",
+      });
+    }
+
+    const [uploadRows] = await connection.execute(
+      `SELECT *
+       FROM mr_uploads
+       WHERE id = ? AND mr_id = ?
+       LIMIT 1
+       FOR UPDATE`,
+      [uploadId, mrId]
+    );
+    if (!uploadRows.length) {
+      await connection.rollback();
+      return res.status(404).json({
+        success: false,
+        message: "Upload not found",
+      });
+    }
+
+    const upload = uploadRows[0];
+
+    // ✅ CHECK IF ALREADY ATTEMPTED
+    if ((upload.attempt ?? 0) >= 1) {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: "Cannot resubmit - maximum attempts reached",
+      });
+    }
+
+    // ✅ CHECK IF NOT REJECTED
+    if (upload.status !== "Rejected") {
+      await connection.rollback();
+      return res.status(400).json({
+        success: false,
+        message: "Can only resubmit rejected prescriptions",
+      });
+    }
+
+    // ✅ UPDATE THE PRESCRIPTION
+    const [updateResult] = await connection.execute(
+      `UPDATE mr_uploads
+       SET status = 'Pending',
+           reason = NULL,
+           attempt = 1
+       WHERE id = ? AND mr_id = ?`,
+      [uploadId, mrId]
+    );
+
+    if (!updateResult || updateResult.affectedRows === 0) {
+      await connection.rollback();
+      return res.status(500).json({
+        success: false,
+        message: "Internal Server Error",
+      });
+    }
+
+    await connection.commit();
+
+    const updatedUpload = {
+      ...upload,
+      status: "Pending",
+      reason: null,
+      attempt: 1,
+    };
+
+    // ✅ EMIT SOCKET EVENT FOR REAL-TIME UPDATE
+    const io = getIo();
+    if (io) {
+      io.emit("Prescription_Resubmitted", {
+        mrId,
+        uploadId,
+        upload: mapUploadRowForResponse(updatedUpload),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Prescription resubmitted successfully",
+      data: mapUploadRowForResponse(updatedUpload),
+    });
+  } catch (error) {
+    console.error("❌ Resubmit error (SQL):", error);
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (_) {
+        // ignore rollback errors
+      }
+    }
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
+/**
  * Login MR / SLM / FLM / TLM by emp ID and password.
  * POST /api/login-mr  body: { MRID, PASSWORD }
  * Response structure matches Mongo: success, message, token, userType, ObjmrId, MRID, mrName, MatchId, TeamName, HQ, Region, Zone, BusinessUnit
@@ -1947,7 +2228,7 @@ const loginMr = async (req, res) => {
   let connection;
   try {
     const { MRID, PASSWORD, deviceToken } = req.body;
-    console.log("login BODYYYYYYYYYYYYYYYYYY",req.bodyyyyy)
+    console.log("login BODYYYYYYYYYYYYYYYYYY",req.body)
 
     if (!PASSWORD || !MRID) {
       return res.status(401).send({
@@ -3310,6 +3591,8 @@ const DeleteProfilePhoto = async (req, res) => {
 module.exports = {
   handleUploadPrescriptionData,
   handleRejection,
+  handleUpdatePrescriptionImage,
+  handleResubmit,
   getProfileMr,
   loginMr,
   getWeeklyLeaderboard,

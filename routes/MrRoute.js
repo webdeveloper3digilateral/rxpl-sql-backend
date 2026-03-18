@@ -5,6 +5,8 @@ const fs = require("fs");
 const {
   handleUploadPrescriptionData,
   handleRejection,
+  handleUpdatePrescriptionImage,
+  handleResubmit,
   getProfileMr,
   loginMr,
   getWeeklyLeaderboard,
@@ -66,6 +68,16 @@ router.post(
 
 // Reject or approve prescription upload (manager). body: { reason, modalTitle: 'Approved' | 'Rejected' }
 router.put("/reject/:id/:mrId", handleRejection);
+
+// Resubmit rejected prescription (MR). Same logic/response as Mongo.
+router.put("/resubmitPrescription/:mrId/:uploadId", handleResubmit);
+
+// Update prescription image (only for rejected uploads). Same logic/response as Mongo.
+router.put(
+  "/updatePrescriptionImage/:mrId/:uploadId",
+  upload.single("prescriptionImage"),
+  handleUpdatePrescriptionImage
+);
 
 // Get profile by user id (MR, FLM, SLM, or TLM)
 router.get("/profile/:id", getProfileMr);

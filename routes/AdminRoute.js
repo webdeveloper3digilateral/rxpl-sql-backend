@@ -15,7 +15,8 @@ const {
   handleGetMrNames,
   handleGetPlayerDetails,
   GetAllRestrictedCompanyDetails,
-  saveDeviceToken
+  saveDeviceToken,
+  handleGetAllNotification,
 } = require("../controllers/AdminController");
 
 // Multer configuration for file uploads
@@ -66,5 +67,8 @@ router.get("/playerDetails/:mrName", handleGetPlayerDetails);
 router.get("/getRestrictedComapanyDetails/:companyName",GetAllRestrictedCompanyDetails);
 
 router.post("/save-device-token", saveDeviceToken);
+
+router.get('/getAllNotification/:companyName', handleGetAllNotification);
+
 
 module.exports = router;
