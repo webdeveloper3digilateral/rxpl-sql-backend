@@ -1,0 +1,21 @@
+CREATE TABLE `company_wise_monthly` (
+  `id` char(36) NOT NULL DEFAULT (uuid()),
+  `company_id` char(36) NOT NULL,
+  `january` tinyint(1) DEFAULT '0',
+  `february` tinyint(1) DEFAULT '0',
+  `march` tinyint(1) DEFAULT '0',
+  `april` tinyint(1) DEFAULT '0',
+  `may` tinyint(1) DEFAULT '0',
+  `june` tinyint(1) DEFAULT '0',
+  `july` tinyint(1) DEFAULT '0',
+  `august` tinyint(1) DEFAULT '0',
+  `september` tinyint(1) DEFAULT '0',
+  `october` tinyint(1) DEFAULT '0',
+  `november` tinyint(1) DEFAULT '0',
+  `december` tinyint(1) DEFAULT '0',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_company_id` (`company_id`),
+  CONSTRAINT `fk_company_wise_monthly_company` FOREIGN KEY (`company_id`) REFERENCES `companies` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

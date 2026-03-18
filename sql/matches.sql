@@ -1,0 +1,20 @@
+CREATE TABLE `matches` (
+  `id` char(36) NOT NULL DEFAULT (uuid()),
+  `creator_id` char(36) DEFAULT NULL,
+  `creator_role` enum('ADMIN','TLM','SLM','FLM','MR') DEFAULT NULL,
+  `team_a` varchar(255) DEFAULT NULL,
+  `team_b` varchar(255) DEFAULT NULL,
+  `start_date` varchar(50) DEFAULT NULL,
+  `end_date` varchar(50) DEFAULT NULL,
+  `room_id` varchar(100) DEFAULT NULL,
+  `is_tournament` tinyint(1) DEFAULT '0',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_creator_id` (`creator_id`),
+  KEY `idx_room_id` (`room_id`),
+  KEY `idx_team_a` (`team_a`),
+  KEY `idx_team_b` (`team_b`),
+  KEY `idx_start_date` (`start_date`),
+  KEY `idx_is_tournament` (`is_tournament`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

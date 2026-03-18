@@ -1,0 +1,22 @@
+CREATE TABLE `weekly_match_result_matches` (
+  `id` char(36) NOT NULL DEFAULT (uuid()),
+  `weekly_match_result_id` char(36) NOT NULL,
+  `match_id` char(36) DEFAULT NULL,
+  `team_a` varchar(255) DEFAULT NULL,
+  `team_b` varchar(255) DEFAULT NULL,
+  `team_a_score` int DEFAULT NULL,
+  `team_b_score` int DEFAULT NULL,
+  `winner` varchar(255) DEFAULT NULL,
+  `man_of_the_match_mr_id` char(36) DEFAULT NULL,
+  `man_of_the_match_mr_name` varchar(255) DEFAULT NULL,
+  `man_of_the_match_team_name` varchar(255) DEFAULT NULL,
+  `man_of_the_match_score` int DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_weekly_match_result_id` (`weekly_match_result_id`),
+  KEY `idx_match_id` (`match_id`),
+  KEY `idx_man_of_the_match_mr_id` (`man_of_the_match_mr_id`),
+  CONSTRAINT `fk_weekly_match_result_matches_weekly` FOREIGN KEY (`weekly_match_result_id`) REFERENCES `weekly_match_results` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_weekly_match_result_matches_match` FOREIGN KEY (`match_id`) REFERENCES `matches` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_weekly_match_result_matches_mr` FOREIGN KEY (`man_of_the_match_mr_id`) REFERENCES `mrs` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

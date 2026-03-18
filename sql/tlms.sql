@@ -1,0 +1,23 @@
+CREATE TABLE `tlms` (
+  `id` char(36) NOT NULL DEFAULT (uuid()),
+  `tlm_emp_id` varchar(100) DEFAULT NULL,
+  `business_unit` varchar(100) DEFAULT NULL,
+  `name` varchar(255) DEFAULT NULL,
+  `password` varchar(255) DEFAULT NULL,
+  `hq` varchar(100) DEFAULT NULL,
+  `zone` varchar(100) DEFAULT NULL,
+  `team_name` varchar(100) DEFAULT NULL,
+  `profile_image` varchar(255) DEFAULT NULL,
+  `bill_click_count` int NOT NULL DEFAULT '0',
+  `bill_size_count` int NOT NULL DEFAULT '0',
+  `admin_id` char(36) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `tlm_emp_id` (`tlm_emp_id`),
+  KEY `idx_business_unit` (`business_unit`),
+  KEY `idx_zone` (`zone`),
+  KEY `idx_team_name` (`team_name`),
+  KEY `idx_admin_id` (`admin_id`),
+  CONSTRAINT `fk_tlm_admin` FOREIGN KEY (`admin_id`) REFERENCES `admins` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci

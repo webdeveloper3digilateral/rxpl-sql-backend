@@ -1,0 +1,21 @@
+CREATE TABLE `admins` (
+  `id` char(36) NOT NULL DEFAULT (uuid()),
+  `admin_id` varchar(100) NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `role` enum('SUPER_ADMIN','CONTENT_ADMIN','REPORT_ADMIN','1') NOT NULL DEFAULT '1',
+  `super_admin_count` int NOT NULL DEFAULT '0',
+  `bill_click_count` int NOT NULL DEFAULT '0',
+  `bill_size_count` int NOT NULL DEFAULT '0',
+  `password` varchar(255) NOT NULL,
+  `gender` varchar(20) DEFAULT NULL,
+  `mobile_number` varchar(20) DEFAULT NULL,
+  `business_unit` varchar(100) DEFAULT NULL,
+  `status` enum('Active','Inactive') DEFAULT 'Active',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_admin_id` (`admin_id`),
+  UNIQUE KEY `uq_mobile_number` (`mobile_number`),
+  KEY `idx_created_at` (`created_at`),
+  KEY `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
